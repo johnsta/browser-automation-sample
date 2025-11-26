@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Social Preview Generator</title>
+    <style>
+      :root {
+        --bg: radial-gradient(circle at 20% 20%, rgba(14,165,233,0.12), transparent 40%),
+               radial-gradient(circle at 80% 0%, rgba(14,165,233,0.12), transparent 35%),
+               #ecfeff;
+        --surface: #ffffff;
+        --border: #e2e8f0;
+        --shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0ea5e9;
+        --success: #16a34a;
+        --error: #ef4444;
+        --radius: 14px;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--text);
+        background: var(--bg);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 16px;
+      }
+      .page {
+        width: min(1080px, 100%);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        padding: 32px;
+        display: grid;
+        gap: 20px;
+      }
+      header {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin: 0;
+        color: var(--muted);
+        max-width: 720px;
+        line-height: 1.6;
+      }
+      form {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+      }
+      label {
+        font-weight: 600;
+        font-size: 15px;
+        margin-bottom: 6px;
+        display: block;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      input[type="url"] {
+        width: 100%;
+        padding: 14px 14px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: #f8fafc;
+        font-size: 16px;
+        outline: none;
+        transition: border 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+      }
+      input[type="url"]:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px rgba(14,165,233,0.18);
+        transform: translateY(-1px);
+      }
+      button {
+        border: none;
+        cursor: pointer;
+        padding: 14px 18px;
+        border-radius: var(--radius);
+        background: linear-gradient(120deg, #0ea5e9, #22d3ee);
+        color: white;
+        font-weight: 700;
+        font-size: 16px;
+        min-width: 180px;
+        box-shadow: 0 12px 30px rgba(14,165,233,0.35);
+        transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+      }
+      button:not(:disabled):hover {
+        transform: translateY(-1px);
+        box-shadow: 0 16px 36px rgba(14,165,233,0.35);
+      }
+      .status {
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: var(--radius);
+        border: 1px dashed var(--border);
+        background: #f8fafc;
+        color: var(--muted);
+      }
+      .status[data-state="loading"] {
+        color: var(--accent);
+        border-color: rgba(14,165,233,0.35);
+        background: rgba(14,165,233,0.06);
+      }
+      .status[data-state="success"] {
+        color: var(--success);
+        border-color: rgba(22,163,74,0.35);
+        background: rgba(22,163,74,0.06);
+      }
+      .status[data-state="error"] {
+        color: var(--error);
+        border-color: rgba(239,68,68,0.35);
+        background: rgba(239,68,68,0.06);
+      }
+      .status-link {
+        color: var(--accent);
+        text-decoration: underline;
+        font-weight: 700;
+      }
+      .status-link[hidden] {
+        display: none;
+      }
+      .error {
+        color: var(--error);
+        font-weight: 600;
+        padding: 10px 14px;
+        border-radius: var(--radius);
+        background: rgba(239,68,68,0.06);
+        border: 1px solid rgba(239,68,68,0.18);
+        display: none;
+      }
+      .error.active { display: block; }
+      .result {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: minmax(520px, 2fr) minmax(260px, 1fr);
+        align-items: start;
+      }
+      .result[hidden],
+      [hidden] {
+        display: none !important;
+      }
+      .card-preview {
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: #f8fafc;
+        padding: 16px;
+        box-shadow: 0 16px 40px rgba(15,23,42,0.12);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card-preview img {
+        width: 100%;
+        border-radius: 14px;
+        background: #e2e8f0;
+        object-fit: contain;
+        min-height: 240px;
+      }
+      .metadata {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px;
+        background: #f8fafc;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .metadata h2 {
+        margin: 0 0 10px 0;
+        font-size: 15px;
+        letter-spacing: 0.01em;
+      }
+      .metadata ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 8px;
+      }
+      .metadata li {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: white;
+      }
+      .metadata strong { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; letter-spacing: 0.02em; text-transform: uppercase; }
+      .metadata span {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: 13px;
+        line-height: 1.4;
+        word-break: break-word;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 0;
+      }
+      @media (max-width: 720px) {
+        form { grid-template-columns: 1fr; }
+        button { width: 100%; }
+        .result { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <h1>Social Preview Generator</h1>
+        <p class="lead">Enter any URL to extract Open Graph metadata, render a preview card, and receive a downloadable image — powered by Playwright.</p>
+      </header>
+
+      <form id="generatorForm" novalidate>
+        <div class="field">
+          <label for="urlInput">Page URL</label>
+          <input id="urlInput" name="url" type="url" placeholder="https://example.com/blog-post" autocomplete="url" required />
+        </div>
+        <button type="submit" id="submitButton">Generate Preview</button>
+      </form>
+
+      <div class="status" id="status" data-state="idle">
+        <span id="statusMessage">Waiting for a URL.</span>
+        <a id="downloadLink" class="status-link" download="social-preview.png" hidden>Download</a>
+        <span id="statusSuffix"></span>
+      </div>
+      <div class="error" id="error"></div>
+
+      <section class="result" id="result" hidden>
+        <div class="card-preview" id="previewPanel" hidden>
+          <img id="previewImage" alt="Social preview result" hidden />
+        </div>
+        <div class="metadata" id="metadataPanel" hidden>
+          <h2>Extracted Metadata</h2>
+          <ul id="metadataList"></ul>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const form = document.getElementById('generatorForm');
+      const urlInput = document.getElementById('urlInput');
+      const submitButton = document.getElementById('submitButton');
+      const statusEl = document.getElementById('status');
+      const statusMessage = document.getElementById('statusMessage');
+      const statusLink = document.getElementById('downloadLink');
+      const statusSuffix = document.getElementById('statusSuffix');
+      const errorEl = document.getElementById('error');
+      const resultEl = document.getElementById('result');
+      const previewPanel = document.getElementById('previewPanel');
+      const imageEl = document.getElementById('previewImage');
+      const metadataPanel = document.getElementById('metadataPanel');
+      const metadataList = document.getElementById('metadataList');
+      const setStatus = (state, message, downloadUrl) => {
+        statusEl.dataset.state = state;
+        statusMessage.textContent = message;
+        statusSuffix.textContent = '';
+        statusLink.hidden = true;
+
+        if (downloadUrl) {
+          statusMessage.textContent = 'Preview ready. ';
+          statusLink.href = downloadUrl;
+          statusLink.hidden = false;
+          statusSuffix.textContent = ' or reuse below.';
+        }
+      };
+
+      const setError = (message) => {
+        if (message) {
+          errorEl.textContent = message;
+          errorEl.classList.add('active');
+        } else {
+          errorEl.textContent = '';
+          errorEl.classList.remove('active');
+        }
+      };
+
+      const normalizeUrlInput = (value) => {
+        if (!value) return null;
+        const attempt = (input) => {
+          try {
+            const parsed = new URL(input);
+            return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : null;
+          } catch {
+            return null;
+          }
+        };
+        return attempt(value) || attempt(`https://${value}`);
+      };
+
+      const toggleLoading = (isLoading) => {
+        submitButton.disabled = isLoading;
+        urlInput.disabled = isLoading;
+      };
+
+      const renderMetadata = (metadata) => {
+        metadataList.innerHTML = '';
+        Object.entries(metadata).forEach(([key, value]) => {
+          const li = document.createElement('li');
+          const label = document.createElement('strong');
+          label.textContent = key.replace(/\b\w/g, (char) => char.toUpperCase());
+          const content = document.createElement('span');
+          content.textContent = value || '—';
+          li.appendChild(label);
+          li.appendChild(content);
+          metadataList.appendChild(li);
+        });
+      };
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const input = urlInput.value.trim();
+        const normalizedUrl = normalizeUrlInput(input);
+
+        if (!normalizedUrl) {
+          setError('Please enter a valid URL (http or https).');
+          setStatus('error', 'Invalid URL.');
+          return;
+        }
+
+        setError('');
+        toggleLoading(true);
+        setStatus('loading', 'Generating preview with Playwright...');
+        resultEl.hidden = true;
+        previewPanel.hidden = true;
+        metadataPanel.hidden = true;
+
+        try {
+          const response = await fetch('/api/generate-preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: normalizedUrl })
+          });
+
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(payload.error || 'Preview generation failed.');
+          }
+
+          const { metadata, previewImage } = payload;
+          imageEl.hidden = true;
+          imageEl.style.display = 'none';
+          previewPanel.hidden = true;
+          metadataPanel.hidden = true;
+
+          imageEl.onload = () => {
+            imageEl.hidden = false;
+            imageEl.style.display = 'block';
+            renderMetadata(metadata);
+            resultEl.hidden = false;
+            previewPanel.hidden = false;
+            metadataPanel.hidden = false;
+            setStatus('success', '', previewImage);
+          };
+          imageEl.onerror = () => {
+            imageEl.hidden = true;
+            imageEl.style.display = 'none';
+            imageEl.removeAttribute('src');
+            resultEl.hidden = true;
+            previewPanel.hidden = true;
+            metadataPanel.hidden = true;
+            setError('Preview image failed to load.');
+            setStatus('error', 'Preview image failed to load.');
+          };
+
+          setStatus('loading', 'Rendering preview...');
+          imageEl.src = previewImage;
+        } catch (error) {
+          console.error(error);
+          setError(error.message || 'Preview generation failed.');
+          setStatus('error', 'Something went wrong.');
+          resultEl.hidden = true;
+          imageEl.hidden = true;
+          imageEl.style.display = 'none';
+          previewPanel.hidden = true;
+          metadataPanel.hidden = true;
+          statusLink.hidden = true;
+        } finally {
+          toggleLoading(false);
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,138 @@
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const { chromium } = require('playwright');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.set('port', PORT);
+app.use(express.json({ limit: '1mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const normalizeHttpUrl = (value) => {
+  if (!value) return null;
+  const tryParse = (candidate) => {
+    try {
+      const parsed = new URL(candidate);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return tryParse(value) || tryParse(`https://${value}`);
+};
+
+const escapeHtml = (value = '') =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const previewTemplate = fs.readFileSync(
+  path.join(__dirname, 'templates', 'preview-card.html'),
+  'utf8'
+);
+
+const renderPreviewTemplate = ({ title, description, image, domain }) => {
+  const safeTitle = escapeHtml(title || 'Untitled page');
+  const safeDescription = escapeHtml(description || 'No description available yet.');
+  const safeDomain = escapeHtml(domain || 'unknown site');
+  const imageSection =
+    image && typeof image === 'string'
+      ? `<div class="card-image"><img src="${escapeHtml(image)}" alt="Preview image" onerror="this.style.display='none'"></div>`
+      : '';
+
+  return previewTemplate
+    .replace('{{IMAGE_SECTION}}', imageSection)
+    .replace('{{TITLE}}', safeTitle)
+    .replace('{{DESCRIPTION}}', safeDescription)
+    .replace('{{DOMAIN}}', safeDomain);
+};
+
+app.get('/preview-card', (req, res) => {
+  const { title = '', description = '', image = '', domain = '' } = req.query;
+  const html = renderPreviewTemplate({ title, description, image, domain });
+  res.send(html);
+});
+
+app.post('/api/generate-preview', async (req, res) => {
+  const { url } = req.body || {};
+
+  const normalizedUrl = normalizeHttpUrl(url);
+  if (!normalizedUrl) {
+    return res.status(400).json({ error: 'Please enter a valid URL.' });
+  }
+
+  const targetUrl = new URL(normalizedUrl);
+  let browser;
+
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+
+    await page.goto(normalizedUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    try {
+      await page.waitForLoadState('networkidle', { timeout: 5000 });
+    } catch {
+      // If network stays busy, continue with what we have.
+    }
+
+    const rawMetadata = await page.evaluate(() => {
+      const pick = (selector) => document.querySelector(selector)?.content?.trim() || '';
+      const fallbackDescription = document.querySelector('meta[name="description"]')?.content?.trim() || '';
+      return {
+        title: pick('meta[property="og:title"]'),
+        description: pick('meta[property="og:description"]') || fallbackDescription,
+        image: pick('meta[property="og:image"]'),
+        domain: pick('meta[property="og:site_name"]') || window.location.hostname,
+        pageTitle: document.title || ''
+      };
+    });
+
+    const metadata = {
+      title: rawMetadata.title || rawMetadata.pageTitle || targetUrl.hostname,
+      description: rawMetadata.description || '',
+      image: rawMetadata.image || null,
+      domain: rawMetadata.domain || targetUrl.hostname
+    };
+
+    const previewPage = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+    const params = new URLSearchParams({
+      title: metadata.title,
+      description: metadata.description,
+      domain: metadata.domain
+    });
+    if (metadata.image) {
+      params.set('image', metadata.image);
+    }
+    const previewUrl = `http://localhost:${app.get('port')}/preview-card?${params.toString()}`;
+
+    await previewPage.goto(previewUrl, { waitUntil: 'networkidle', timeout: 15000 });
+    const cardHandle = await previewPage.$('[data-preview-card]');
+    if (!cardHandle) {
+      throw new Error('Preview card failed to render.');
+    }
+
+    const screenshotBuffer = await cardHandle.screenshot({ type: 'png' });
+
+    res.json({
+      metadata,
+      previewImage: `data:image/png;base64,${screenshotBuffer.toString('base64')}`
+    });
+  } catch (error) {
+    console.error('Preview generation failed', error);
+    res.status(500).json({ error: 'Preview generation failed.' });
+  } finally {
+    if (browser) {
+      await browser.close();
+    }
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`Social Preview Generator running at http://localhost:${PORT}`);
+});

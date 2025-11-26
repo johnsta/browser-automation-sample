@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Preview Card</title>
+    <style>
+      :root {
+        --card-width: 760px;
+        --card-radius: 16px;
+        --shadow: 0 18px 48px rgba(0, 0, 0, 0.16);
+        --text-color: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --bg: #f8fafc;
+        --accent: #0ea5e9;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: radial-gradient(circle at 20% 20%, rgba(14,165,233,0.12), transparent 35%),
+                    radial-gradient(circle at 80% 10%, rgba(14,165,233,0.10), transparent 30%),
+                    #ecfeff;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--text-color);
+        padding: 40px 20px;
+      }
+      .frame {
+        width: 1200px;
+        height: 630px;
+        display: grid;
+        place-items: center;
+      }
+      .card {
+        width: var(--card-width);
+        background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+        border: 1px solid var(--border);
+        border-radius: var(--card-radius);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        isolation: isolate;
+      }
+      .card-image {
+        width: 100%;
+        height: 340px;
+        background: linear-gradient(120deg, #e0f2fe, #e2e8f0);
+        overflow: hidden;
+      }
+      .card-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .card-body {
+        padding: 18px 18px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card-title {
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.2;
+        max-height: 48px;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        margin: 0;
+      }
+      .card-description {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.5;
+        color: var(--muted);
+        max-height: 72px;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+      }
+      .card-domain {
+        margin: 0;
+        font-size: 14px;
+        color: #0f172a;
+        letter-spacing: 0.02em;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .card-domain::before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        border: 2px solid var(--accent);
+        background: white;
+        box-shadow: 0 0 0 2px rgba(14,165,233,0.18);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame" data-preview-frame>
+      <article class="card" data-preview-card>
+        {{IMAGE_SECTION}}
+        <div class="card-body">
+          <h1 class="card-title">{{TITLE}}</h1>
+          <p class="card-description">{{DESCRIPTION}}</p>
+          <p class="card-domain">{{DOMAIN}}</p>
+        </div>
+      </article>
+    </div>
+  </body>
+</html>
