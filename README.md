@@ -2,7 +2,7 @@
 
 A minimal web app that shows how to use Playwright to extract Open Graph metadata from any URL, render a social-style preview card, and return a PNG screenshot of that card via an Express API.
 
-<img src="public/app-screenshot.png" alt="Social preview example" width="50%">
+![Screenshot](public/app-screenshot.png)
 
 ## Features
 - Input a URL, validate, and call a backend endpoint to generate a preview.
@@ -28,10 +28,10 @@ npm start
 ```
 
 ## Usage (UI)
-1) Enter a full `http://` or `https://` URL.  
+1) Enter a URL (full `http/https` or just a hostname like `example.com`).  
 2) Click **Generate Preview**.  
 3) Wait for Playwright to extract metadata, build the preview card, and return the screenshot.  
-4) View metadata, see the preview image, and use the **Download Image** button.
+4) When the image loads, the status bar will show “Preview ready.” with a **Download** link.
 
 ## API (POST /api/generate-preview)
 Request:
