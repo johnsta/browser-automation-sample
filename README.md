@@ -21,10 +21,41 @@ npm install
 npx playwright install chromium
 ```
 
-## Run
+## Run (Local Browser)
 ```bash
 npm start
 # then open http://localhost:3000
+```
+
+## Remote vs Local Browser
+
+By default, the server launches a local Playwright Chromium browser. To connect to a remote Playwright service, set `USE_REMOTE_BROWSER=true` and provide the base `PLAYWRIGHT_SERVICE_URL` (the app will append required query params).
+
+Environment variables:
+- `USE_REMOTE_BROWSER` – When `true`, connect to remote Playwright; otherwise launch locally.
+- `PLAYWRIGHT_SERVICE_URL` – Remote Playwright WS base URL (required when `USE_REMOTE_BROWSER=true`).
+- `PLAYWRIGHT_SERVICE_ACCESS_TOKEN` – Bearer token for remote Playwright services.
+- `REMOTE_OS` – Optional override for remote OS. Allowed: `linux` (default), `windows`.
+- `REMOTE_BROWSER` – Optional override for remote browser. Allowed: `chromium` (default), `firefox`, `webkit`.
+
+When `USE_REMOTE_BROWSER=true`, the server automatically appends mandatory query parameters to `PLAYWRIGHT_SERVICE_URL`:
+- `os` – Uses `REMOTE_OS` or defaults to `linux`.
+- `browser` – Uses `REMOTE_BROWSER` or defaults to `chromium`.
+
+### Examples (PowerShell on Windows)
+```powershell
+# Remote with defaults (linux + chromium)
+$env:USE_REMOTE_BROWSER="true"
+$env:PLAYWRIGHT_SERVICE_URL="wss://<region>.api.playwright.microsoft.com/playwrightworkspaces/<workspace-id>/browsers"
+$env:PLAYWRIGHT_SERVICE_ACCESS_TOKEN="<token>"
+npm start
+
+# Remote with overrides
+$env:USE_REMOTE_BROWSER="true"
+$env:PLAYWRIGHT_SERVICE_URL="wss://<region>.api.playwright.microsoft.com/playwrightworkspaces/<workspace-id>/browsers"
+$env:REMOTE_OS="windows"
+$env:REMOTE_BROWSER="firefox"
+npm start
 ```
 
 ## Usage (UI)
