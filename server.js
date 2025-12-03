@@ -2,9 +2,17 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright');
+const { getConnectOptions } = require('@azure/playwright');
+const { DefaultAzureCredential } = require('@azure/identity');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const PLAYWRIGHT_SERVICE_URL = process.env.PLAYWRIGHT_SERVICE_URL;
+const PLAYWRIGHT_SERVICE_ACCESS_TOKEN = process.env.PLAYWRIGHT_SERVICE_ACCESS_TOKEN;
+const USE_REMOTE_BROWSER = String(process.env.USE_REMOTE_BROWSER || '').toLowerCase() === 'true';
+// Defaults for remote params with env overrides
+const REMOTE_OS = (process.env.REMOTE_OS || 'linux').toLowerCase(); // linux|windows|mac
+const REMOTE_BROWSER = (process.env.REMOTE_BROWSER || 'chromium').toLowerCase(); // chromium|firefox|webkit
 
 app.set('port', PORT);
 app.use(express.json({ limit: '1mb' }));
@@ -71,7 +79,17 @@ app.post('/api/generate-preview', async (req, res) => {
   let browser;
 
   try {
-    browser = await chromium.launch({ headless: true });
+    if (USE_REMOTE_BROWSER) {
+      // Use Azure Playwright helper to get connect options with authentication
+      const connectOptionsConfig = PLAYWRIGHT_SERVICE_ACCESS_TOKEN
+        ? { serviceAuthType: 'ACCESS_TOKEN' }
+        : { credential: new DefaultAzureCredential() };
+      
+      const { wsEndpoint, options } = await getConnectOptions(connectOptionsConfig);
+      browser = await chromium.connect(wsEndpoint, options);
+    } else {
+      browser = await chromium.launch({ headless: true });
+    }
     const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 
     await page.goto(normalizedUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -100,23 +118,17 @@ app.post('/api/generate-preview', async (req, res) => {
       domain: rawMetadata.domain || targetUrl.hostname
     };
 
-    const previewPage = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-    const params = new URLSearchParams({
+    const previewHtml = renderPreviewTemplate({
       title: metadata.title,
       description: metadata.description,
+      image: metadata.image,
       domain: metadata.domain
     });
-    if (metadata.image) {
-      params.set('image', metadata.image);
-    }
-    const previewUrl = `http://localhost:${app.get('port')}/preview-card?${params.toString()}`;
-
-    await previewPage.goto(previewUrl, { waitUntil: 'networkidle', timeout: 15000 });
-    const cardHandle = await previewPage.$('[data-preview-card]');
+    await page.setContent(previewHtml, { waitUntil: 'load' });
+    const cardHandle = await page.$('[data-preview-card]');
     if (!cardHandle) {
       throw new Error('Preview card failed to render.');
     }
-
     const screenshotBuffer = await cardHandle.screenshot({ type: 'png' });
 
     res.json({
