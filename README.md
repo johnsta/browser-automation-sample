@@ -26,12 +26,11 @@ npx playwright install chromium
 ### Azure Playwright Remote Browser Mode
 ```bash
 npm install
-# Note: npm init requires playwright.config.ts to exist (minimal config is sufficient)
-npm init @azure/playwright@latest
+npm install @azure/playwright @azure/identity
 az login
 ```
 
-This installs dependencies and configures Azure Playwright service integration.
+This installs the required Azure packages for Playwright service integration.
 
 ## Run
 
