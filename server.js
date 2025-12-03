@@ -2,6 +2,8 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright');
+const { getConnectOptions } = require('@azure/playwright');
+const { DefaultAzureCredential } = require('@azure/identity');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -78,25 +80,13 @@ app.post('/api/generate-preview', async (req, res) => {
 
   try {
     if (USE_REMOTE_BROWSER) {
-      if (!PLAYWRIGHT_SERVICE_URL) {
-        throw new Error('USE_REMOTE_BROWSER is true but PLAYWRIGHT_SERVICE_URL is not set.');
-      }
-      // Append required query params (os & browser)
-      let wsUrl = PLAYWRIGHT_SERVICE_URL;
-      try {
-        const u = new URL(wsUrl);
-        const os = ['linux','windows','mac'].includes(REMOTE_OS) ? REMOTE_OS : 'linux';
-        const br = ['chromium','firefox','webkit'].includes(REMOTE_BROWSER) ? REMOTE_BROWSER : 'chromium';
-        u.searchParams.set('os', os);
-        u.searchParams.set('browser', br);
-        wsUrl = u.toString();
-      } catch {
-        // If URL parsing fails, proceed with original value
-      }
-      const connectOptions = PLAYWRIGHT_SERVICE_ACCESS_TOKEN
-        ? { headers: { Authorization: `Bearer ${PLAYWRIGHT_SERVICE_ACCESS_TOKEN}` } }
-        : undefined;
-      browser = await chromium.connect(wsUrl, connectOptions);
+      // Use Azure Playwright helper to get connect options with authentication
+      const connectOptionsConfig = PLAYWRIGHT_SERVICE_ACCESS_TOKEN
+        ? { serviceAuthType: 'ACCESS_TOKEN' }
+        : { credential: new DefaultAzureCredential() };
+      
+      const { wsEndpoint, options } = await getConnectOptions(connectOptionsConfig);
+      browser = await chromium.connect(wsEndpoint, options);
     } else {
       browser = await chromium.launch({ headless: true });
     }

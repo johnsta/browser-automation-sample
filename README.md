@@ -16,47 +16,78 @@ A minimal web app that shows how to use Playwright to extract Open Graph metadat
 - Local network access to the target URLs you enter
 
 ## Setup
+
+### Local Browser Mode
 ```bash
 npm install
 npx playwright install chromium
 ```
 
-## Run (Local Browser)
+### Azure Playwright Remote Browser Mode
+```bash
+npm install
+# Note: npm init requires playwright.config.ts to exist (minimal config is sufficient)
+npm init @azure/playwright@latest
+az login
+```
+
+This installs dependencies and configures Azure Playwright service integration.
+
+## Run
+
+### Local Browser (Default)
 ```bash
 npm start
 # then open http://localhost:3000
 ```
 
-## Remote vs Local Browser
-
-By default, the server launches a local Playwright Chromium browser. To connect to a remote Playwright service, set `USE_REMOTE_BROWSER=true` and provide the base `PLAYWRIGHT_SERVICE_URL` (the app will append required query params).
-
-Environment variables:
-- `USE_REMOTE_BROWSER` – When `true`, connect to remote Playwright; otherwise launch locally.
-- `PLAYWRIGHT_SERVICE_URL` – Remote Playwright WS base URL (required when `USE_REMOTE_BROWSER=true`).
-- `PLAYWRIGHT_SERVICE_ACCESS_TOKEN` – Bearer token for remote Playwright services.
-- `REMOTE_OS` – Optional override for remote OS. Allowed: `linux` (default), `windows`.
-- `REMOTE_BROWSER` – Optional override for remote browser. Allowed: `chromium` (default), `firefox`, `webkit`.
-
-When `USE_REMOTE_BROWSER=true`, the server automatically appends mandatory query parameters to `PLAYWRIGHT_SERVICE_URL`:
-- `os` – Uses `REMOTE_OS` or defaults to `linux`.
-- `browser` – Uses `REMOTE_BROWSER` or defaults to `chromium`.
-
-### Examples (PowerShell on Windows)
+### Remote Browser (Azure Playwright) - Entra ID Auth
 ```powershell
-# Remote with defaults (linux + chromium)
 $env:USE_REMOTE_BROWSER="true"
 $env:PLAYWRIGHT_SERVICE_URL="wss://<region>.api.playwright.microsoft.com/playwrightworkspaces/<workspace-id>/browsers"
-$env:PLAYWRIGHT_SERVICE_ACCESS_TOKEN="<token>"
-npm start
-
-# Remote with overrides
-$env:USE_REMOTE_BROWSER="true"
-$env:PLAYWRIGHT_SERVICE_URL="wss://<region>.api.playwright.microsoft.com/playwrightworkspaces/<workspace-id>/browsers"
-$env:REMOTE_OS="windows"
-$env:REMOTE_BROWSER="firefox"
 npm start
 ```
+
+### Remote Browser (Azure Playwright) - Access Token Auth
+```powershell
+$env:USE_REMOTE_BROWSER="true"
+$env:PLAYWRIGHT_SERVICE_URL="wss://<region>.api.playwright.microsoft.com/playwrightworkspaces/<workspace-id>/browsers"
+$env:PLAYWRIGHT_SERVICE_ACCESS_TOKEN="<your-access-token>"
+npm start
+```
+
+## Remote vs Local Browser
+
+By default, the server launches a local Playwright Chromium browser. To connect to Azure Playwright service, set `USE_REMOTE_BROWSER=true`.
+
+### Environment Variables
+
+**Local mode:**
+- No environment variables needed
+
+**Remote mode (Azure Playwright):**
+- `USE_REMOTE_BROWSER` – Set to `true` to enable remote browser
+- `PLAYWRIGHT_SERVICE_URL` – Azure Playwright WebSocket endpoint (format: `wss://<region>.api.playwright.microsoft.com/playwrightworkspaces/<workspace-id>/browsers`)
+
+**Authentication (choose one):**
+- **Entra ID (default):** Azure authentication via `az login` (uses `DefaultAzureCredential`)
+- **Access Token:** Set `PLAYWRIGHT_SERVICE_ACCESS_TOKEN` environment variable with your service access token
+
+### How it works
+
+When `USE_REMOTE_BROWSER=true`:
+1. Server calls `getConnectOptions()` from `@azure/playwright`
+2. Authenticates using either:
+   - `DefaultAzureCredential` (Entra ID) if no access token is set
+   - Access token authentication if `PLAYWRIGHT_SERVICE_ACCESS_TOKEN` is provided
+3. Automatically constructs WebSocket endpoint and auth headers
+4. Connects to cloud-hosted browser via `chromium.connect()`
+
+Configuration is read from `playwright.service.config.ts` which sets:
+- OS: Linux (default)
+- Browser: Chromium
+- Network: localhost access enabled via `<loopback>`
+- Timeout: 3 minutes
 
 ## Usage (UI)
 1) Enter a URL (full `http/https` or just a hostname like `example.com`).  
